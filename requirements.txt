@@ -5,8 +5,8 @@
 # this repository carried two manifests that disagreed, and the divergence
 # between them was the largest set of claims the code did not back.
 #
-# Installing this way also enforces requires-python (>=3.10,<3.12), so an
-# attempt on 3.12+ fails at install with a message naming the interpreter
+# Installing this way also enforces requires-python (>=3.10,<3.13), so an
+# attempt on 3.13+ fails at install with a message naming the interpreter
 # rather than producing six confusing ZNE failures later.
 
 -e .[test]

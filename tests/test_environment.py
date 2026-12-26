@@ -2,7 +2,7 @@
 
 Every other test here assumes qiskit, cvxpy and mitiq behave. On the wrong
 interpreter one of them does not, and it does not say so: pip cannot build any
-real mitiq release on Python 3.12+, so it falls back to `mitiq 0.0.0`, a
+real mitiq release on Python 3.13+, so it falls back to `mitiq 0.0.0`, a
 placeholder that installs cleanly, imports, and reports a version. It contains
 three modules and no `mitiq.zne`.
 
@@ -15,16 +15,16 @@ import sys
 
 import pytest
 
-SUPPORTED = ((3, 10), (3, 12))  # >= 3.10, < 3.12
+SUPPORTED = ((3, 10), (3, 13))  # >= 3.10, < 3.13
 
 
 def test_interpreter_is_in_the_supported_range():
-    """Below 3.10 is untested; 3.12 and above cannot install mitiq."""
+    """Below 3.10 is untested; 3.13 and above cannot install mitiq."""
     lo, hi = SUPPORTED
     assert lo <= sys.version_info[:2] < hi, (
         f"Python {sys.version_info.major}.{sys.version_info.minor} is not supported. "
         f"This project requires >={lo[0]}.{lo[1]},<{hi[0]}.{hi[1]} -- see pyproject.toml. "
-        "On 3.12+ mitiq cannot be installed and pip substitutes a placeholder that "
+        "On 3.13+ mitiq cannot be installed and pip substitutes a placeholder that "
         "has no mitiq.zne, so the extrapolation tests fail for reasons that have "
         "nothing to do with this code."
     )
@@ -36,7 +36,7 @@ def test_mitiq_is_not_the_placeholder_release():
     assert mitiq.__version__ != "0.0.0", (
         "mitiq resolved to the 0.0.0 placeholder release, which has no zne "
         "submodule. This means pip could not build a real release on this "
-        "interpreter -- reinstall on Python 3.10 or 3.11."
+        "interpreter -- reinstall on Python 3.10, 3.11 or 3.12."
     )
 
 

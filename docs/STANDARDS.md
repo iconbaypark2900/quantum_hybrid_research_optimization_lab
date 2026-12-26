@@ -20,9 +20,9 @@ The rules are listed in `pyproject.toml`, with the reason for each one that is
 switched off. Not enforced yet: a docstring on every public name (59 places)
 and a one-line summary (23).
 
-**Python versions.** The project supports 3.10 and 3.11. Python 3.10 reached its
-[end of life](https://devguide.python.org/versions/) in October 2026, and Mitiq 1.0 and
-later support 3.12. Dropping 3.10 and adding 3.12 is the next step and is not done.
+**Python versions.** The project supports 3.10 to 3.12. Python 3.10 reached its
+[end of life](https://devguide.python.org/versions/) in October 2026; dropping it is not
+done yet.
 
 ## Security
 

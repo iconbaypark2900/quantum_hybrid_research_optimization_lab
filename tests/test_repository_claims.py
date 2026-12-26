@@ -106,9 +106,9 @@ def test_every_source_module_is_reached_by_some_test():
 
 
 def test_the_interpreter_bound_is_declared_where_pip_enforces_it():
-    """Mitiq cannot install on 3.12+, and prose in a README does not stop it."""
+    """Mitiq cannot install on 3.13+, and prose in a README does not stop it."""
     pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    assert 'requires-python = ">=3.10,<3.12"' in pyproject
+    assert 'requires-python = ">=3.10,<3.13"' in pyproject
 
 
 def test_there_is_only_one_dependency_manifest():

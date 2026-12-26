@@ -8,10 +8,10 @@ version = "0.1.0"
 description = "Verified quantum-classical optimization components: exact and heuristic Max-Cut baselines, zero-noise extrapolation checked against Mitiq, and Aer execution."
 readme = "README.md"
 license = { file = "LICENSE" }
-requires-python = ">=3.10,<3.12"
+requires-python = ">=3.10,<3.13"
 
-# This upper bound is not a preference. mitiq cannot be installed on 3.12+:
-# every real release fails to build there, and pip falls back to a placeholder
+# This upper bound is not a preference. mitiq cannot be installed on 3.13+:
+# no real release supports it (checked with mitiq 1.2.0), and pip falls back to a placeholder
 # `mitiq 0.0.0` that installs cleanly, imports, reports a version, and has no
 # `mitiq.zne` submodule. Six ZNE tests then fail in a way that reads as broken
 # code rather than a broken environment.

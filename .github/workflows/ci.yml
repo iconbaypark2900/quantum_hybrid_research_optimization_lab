@@ -31,12 +31,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 3.10 and 3.11 only, and this is enforced in pyproject.toml. mitiq
-        # cannot be installed on 3.12+: pip falls back to a placeholder 0.0.0
+        # 3.10 to 3.12 only, and this is enforced in pyproject.toml. mitiq
+        # cannot be installed on 3.13+: pip falls back to a placeholder 0.0.0
         # with no mitiq.zne, and the ZNE tests then fail for reasons unrelated
-        # to this code. Both versions are verified: they resolve different
+        # to this code. Every version is verified: they resolve different
         # qiskit and mitiq releases and the suite passes on each.
-        python-version: ["3.10", "3.11"]
+        python-version: ["3.10", "3.11", "3.12"]
 
     steps:
       - uses: actions/checkout@v7
