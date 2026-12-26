@@ -1,0 +1,43 @@
+name: Dependency audit
+
+# Weekly check of the dependencies against public advisory databases. A known
+# vulnerability fails the job: that is the signal.
+
+on:
+  schedule:
+    # Mondays, 04:00 UTC.
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+  pull_request:
+    # Only when the dependency surface itself changes.
+    paths:
+      - "pyproject.toml"
+      - "requirements.txt"
+      - ".github/workflows/deps-audit.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    name: pip-audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - name: Install the project and pip-audit
+        # setuptools comes with the runner's Python 3.11, in an old version with
+        # known vulnerabilities. It is not a dependency of this project.
+        run: pip install --upgrade setuptools -r requirements.txt pip-audit
+      - name: Audit what was installed
+        # Every --ignore-vuln is a recorded decision: the reason, and when to
+        # remove it.
+        #   GHSA-rr9w-vmjp-9cg9 (CVE-2026-137940), Pillow 13.0.0: ImageMath divide
+        #   and modulo crash on a crafted TIFF. Pillow arrives through matplotlib; this
+        #   project never calls ImageMath. No fixed release existed on 26 December
+        #   2026. Remove this line when one does.
+        run: |
+          pip-audit --skip-editable --progress-spinner off --desc on \
+            --ignore-vuln GHSA-rr9w-vmjp-9cg9

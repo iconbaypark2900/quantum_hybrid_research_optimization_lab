@@ -22,14 +22,12 @@ Real solvers already exist in `src/optimization/classical.py`
 (`ClassicalMaxCutSolver`, `ClassicalPortfolioSolver`, built on cvxpy) and are
 what these baselines should be wired to.
 """
-import asyncio
 import logging
-from typing import Dict, Any, List, Optional
-from datetime import datetime
 import time
+from datetime import datetime
+from typing import Any
 
 import numpy as np
-
 
 logger = logging.getLogger(__name__)
 
@@ -47,7 +45,7 @@ def _not_implemented(what: str, needs: str) -> "NotImplementedError":
         f"quantum-advantage comparison unfalsifiable. To implement it: {needs}")
 
 
-def _as_maxcut(problem: Dict[str, Any]):
+def _as_maxcut(problem: dict[str, Any]):
     """Build a real MaxCutProblem from a problem dict.
 
     Baselines must solve the ACTUAL problem. Accepting a dict and inventing a
@@ -70,20 +68,22 @@ def _as_maxcut(problem: Dict[str, Any]):
 
 def _cut_value(partition, edges, weights) -> float:
     """Weight of edges crossing the partition — the definition, applied."""
-    return float(sum(w for (i, j), w in zip(edges, weights)
+    return float(sum(w for (i, j), w in zip(edges, weights, strict=True)
                      if partition[i] != partition[j]))
 
 
 class HybridBaselineService:
-    """Service for running classical baselines and computing optimality gaps"""
-    
+    """Service for running classical baselines and computing optimality gaps."""
+
     def __init__(self):
         self.baseline_results = {}
-        
-    async def run_baseline(self, problem: Dict[str, Any], algorithm: str, **kwargs) -> Dict[str, Any]:
-        """Run classical baseline algorithm"""
-        logger.info(f"Running {algorithm} baseline for problem {problem.get('problem_id', 'Unknown')}")
-        
+
+    async def run_baseline(self, problem: dict[str, Any], algorithm: str,
+                           **kwargs) -> dict[str, Any]:
+        """Run classical baseline algorithm."""
+        problem_id = problem.get("problem_id", "Unknown")
+        logger.info(f"Running {algorithm} baseline for problem {problem_id}")
+
         # The advertised list used to name six algorithms. Three of them
         # ('greedy', 'random_search', and the fall-through 'generic') dispatched
         # to methods that do not exist, so asking for a supported algorithm
@@ -110,8 +110,9 @@ class HybridBaselineService:
         result = await dispatch[key](problem, **kwargs)
 
         # Generate a unique baseline ID
-        baseline_id = f"base_{hash(algorithm + str(problem.get('problem_id', 'unknown')) + str(datetime.utcnow().timestamp())) % 10000:04d}"
-        
+        stamp = f"{algorithm}{problem_id}{datetime.utcnow().timestamp()}"
+        baseline_id = f"base_{hash(stamp) % 10000:04d}"
+
         # Store result
         self.baseline_results[baseline_id] = {
             "problem_id": problem.get("problem_id"),
@@ -121,9 +122,10 @@ class HybridBaselineService:
             "computed_at": datetime.utcnow().isoformat(),
             "status": "completed"
         }
-        
-        logger.info(f"Baseline {algorithm} completed with objective: {result.get('objective_value', 'N/A')}")
-        
+
+        objective = result.get("objective_value", "N/A")
+        logger.info(f"Baseline {algorithm} completed with objective: {objective}")
+
         return {
             "baseline_id": baseline_id,
             "algorithm": algorithm,
@@ -133,8 +135,8 @@ class HybridBaselineService:
             "status": "completed",
             "message": f"{algorithm.upper()} baseline completed successfully"
         }
-    
-    async def _run_milp_baseline(self, problem: Dict[str, Any], **kwargs) -> Dict[str, Any]:
+
+    async def _run_milp_baseline(self, problem: dict[str, Any], **kwargs) -> dict[str, Any]:
         """Exact baseline via MILP (cvxpy, binary variables).
 
         Previously reported `solver: "cplex_simulated"` with an `upper_bound`
@@ -181,7 +183,7 @@ class HybridBaselineService:
                                   "exact": True},
         }
 
-    async def _run_heuristic_baseline(self, problem: Dict[str, Any], **kwargs) -> Dict[str, Any]:
+    async def _run_heuristic_baseline(self, problem: dict[str, Any], **kwargs) -> dict[str, Any]:
         """Greedy local search on the real objective.
 
         The search loop was always genuine; what it optimised was not. It now
@@ -226,7 +228,8 @@ class HybridBaselineService:
                                   "terminates_at": "no improving single flip"},
         }
 
-    async def _run_metaheuristic_baseline(self, problem: Dict[str, Any], **kwargs) -> Dict[str, Any]:
+    async def _run_metaheuristic_baseline(self, problem: dict[str, Any],
+                                          **kwargs) -> dict[str, Any]:
         """Simulated annealing on the real cut value.
 
         A genuine metaheuristic, and deliberately a different search from the
@@ -297,7 +300,7 @@ class HybridBaselineService:
             },
         }
 
-    def _evaluate_solution(self, solution: np.ndarray, problem: Dict[str, Any]) -> float:
+    def _evaluate_solution(self, solution: np.ndarray, problem: dict[str, Any]) -> float:
         """Objective value of a candidate solution.
 
         THE ROOT FABRICATION. This returned `n_ones * 1.5` minus a density term
@@ -315,8 +318,8 @@ class HybridBaselineService:
             "MaxCut, sum the weights of cut edges; for the portfolio problem, "
             "the risk-adjusted return in src/optimization/problems.py")
 
-    async def compute_optimality_gaps(self, quantum_result: Dict[str, Any],
-                                    classical_results: List[Dict[str, Any]]) -> Dict[str, Any]:
+    async def compute_optimality_gaps(self, quantum_result: dict[str, Any],
+                                    classical_results: list[dict[str, Any]]) -> dict[str, Any]:
         """Compare a quantum result against the classical baselines.
 
         Two things here used to be invented.
@@ -424,12 +427,12 @@ class HybridBaselineService:
                 "significance test; repeat with independent seeds before "
                 "drawing a conclusion.")
 
-    async def get_baseline_result(self, baseline_id: str) -> Optional[Dict[str, Any]]:
-        """Retrieve a specific baseline result"""
+    async def get_baseline_result(self, baseline_id: str) -> dict[str, Any] | None:
+        """Retrieve a specific baseline result."""
         return self.baseline_results.get(baseline_id)
-    
-    async def list_baseline_results(self) -> Dict[str, Any]:
-        """List all baseline results"""
+
+    async def list_baseline_results(self) -> dict[str, Any]:
+        """List all baseline results."""
         return {
             "baseline_results": [
                 {

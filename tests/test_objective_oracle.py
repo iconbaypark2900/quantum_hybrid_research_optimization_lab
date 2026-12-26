@@ -51,7 +51,8 @@ def test_expectation_is_the_shot_weighted_mean():
 
 def test_expectation_weights_by_shots_not_by_distinct_outcomes():
     """A conversion that averaged over keys would give 2.0 here too -- so the
-    weights are deliberately lopsided."""
+    weights are deliberately lopsided.
+    """
     counts = {ALTERNATING_KEY: 90, ALL_ZERO_KEY: 10}
     assert expectation_cut(counts, QUBO4) == pytest.approx(3.6)
 
@@ -95,7 +96,7 @@ def test_best_sample_flatters_a_circuit_that_encodes_nothing():
     sampling eventually hits it -- while its expectation stays at the uniform
     average and does not move.
     """
-    q = QAOA(shots=4096)
+    q = QAOA(shots=4096, seed=0)
     qc = QuantumCircuit(4)
     qc.h(range(4))
     qc.measure_all()
@@ -125,7 +126,8 @@ def test_provenance_is_carried_verbatim():
 
 def test_cut_observable_scores_bitstrings_as_the_qubo_does():
     """The mitigation path defaults to bitstring parity, which is meaningless
-    for Max-Cut. This is what replaces it."""
+    for Max-Cut. This is what replaces it.
+    """
     obs = cut_observable(QUBO4)
     assert obs(ALTERNATING_KEY) == pytest.approx(4.0)
     assert obs(ALL_ZERO_KEY) == pytest.approx(0.0)

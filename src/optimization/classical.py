@@ -1,13 +1,16 @@
-"""
-Classical optimization solvers for comparison with QAOA.
+"""Classical optimization solvers for comparison with QAOA.
 
 Imported from qOptiSolve (migration_inbox/qOptiSolve/src/qoptisolve/classical.py).
 """
 
-import numpy as np
-import cvxpy as cp
-from typing import Dict, List, Tuple
 import warnings
+from typing import TYPE_CHECKING
+
+import cvxpy as cp
+import numpy as np
+
+if TYPE_CHECKING:
+    from .problems import MaxCutProblem, PortfolioProblem
 
 
 class ClassicalPortfolioSolver:
@@ -17,9 +20,8 @@ class ClassicalPortfolioSolver:
         """Initialize classical solver."""
         pass
 
-    def solve(self, problem: 'PortfolioProblem', objective: str = 'sharpe') -> Dict:
-        """
-        Solve portfolio optimization using classical methods.
+    def solve(self, problem: 'PortfolioProblem', objective: str = 'sharpe') -> dict:
+        """Solve portfolio optimization using classical methods.
 
         Args:
             problem: Portfolio problem instance
@@ -71,11 +73,13 @@ class ClassicalPortfolioSolver:
                     'status': 'optimal',
                     'objective_value': None,
                     'portfolio_return': float(np.dot(weights.value, problem.returns)),
-                    'portfolio_risk': float(np.sqrt(max(0.0, weights.value.T @ problem.covariances @ weights.value)))
+                    'portfolio_risk': float(np.sqrt(max(
+                        0.0, weights.value.T @ problem.covariances @ weights.value)))
                 }
                 if objective == 'sharpe':
                     denom = solution['portfolio_risk'] + 1e-9
-                    solution['objective_value'] = (solution['portfolio_return'] - problem.risk_free_rate) / denom
+                    solution['objective_value'] = (
+                        solution['portfolio_return'] - problem.risk_free_rate) / denom
                 elif objective == 'min_risk':
                     solution['objective_value'] = solution['portfolio_risk']
                 elif objective == 'max_return':
@@ -90,7 +94,7 @@ class ClassicalPortfolioSolver:
                 }
 
         except Exception as e:
-            warnings.warn(f"Classical solver failed: {e}")
+            warnings.warn(f"Classical solver failed: {e}", stacklevel=2)
             solution = {
                 'allocation': None,
                 'status': 'error',
@@ -110,9 +114,8 @@ class ClassicalMaxCutSolver:
         """Initialize classical solver."""
         pass
 
-    def solve(self, problem: 'MaxCutProblem') -> Dict:
-        """
-        Solve Max-Cut problem using classical methods.
+    def solve(self, problem: 'MaxCutProblem') -> dict:
+        """Solve Max-Cut problem using classical methods.
 
         Args:
             problem: Max-Cut problem instance
@@ -186,7 +189,7 @@ class ClassicalMaxCutSolver:
                 }
 
         except Exception as e:
-            warnings.warn(f"Classical solver failed: {e}")
+            warnings.warn(f"Classical solver failed: {e}", stacklevel=2)
             solution = {
                 'partition': None,
                 'cut_value': None,
@@ -197,9 +200,8 @@ class ClassicalMaxCutSolver:
         return solution
 
 
-def solve_portfolio_greedy(problem: 'PortfolioProblem') -> Dict:
-    """
-    Solve portfolio optimization using greedy approach.
+def solve_portfolio_greedy(problem: 'PortfolioProblem') -> dict:
+    """Solve portfolio optimization using greedy approach.
 
     Args:
         problem: Portfolio problem instance
@@ -209,7 +211,8 @@ def solve_portfolio_greedy(problem: 'PortfolioProblem') -> Dict:
     """
     n_assets = problem.n_assets
 
-    sharpe_ratios = (problem.returns - problem.risk_free_rate) / np.sqrt(np.diag(problem.covariances))
+    excess = problem.returns - problem.risk_free_rate
+    sharpe_ratios = excess / np.sqrt(np.diag(problem.covariances))
 
     sorted_indices = np.argsort(sharpe_ratios)[::-1]
 
@@ -229,9 +232,8 @@ def solve_portfolio_greedy(problem: 'PortfolioProblem') -> Dict:
     }
 
 
-def solve_maxcut_greedy(problem: 'MaxCutProblem') -> Dict:
-    """
-    Solve Max-Cut problem using greedy approach.
+def solve_maxcut_greedy(problem: 'MaxCutProblem') -> dict:
+    """Solve Max-Cut problem using greedy approach.
 
     Args:
         problem: Max-Cut problem instance
@@ -254,14 +256,14 @@ def solve_maxcut_greedy(problem: 'MaxCutProblem') -> Dict:
 
         for node in range(n_nodes):
             current_cut = 0
-            for (i, j), weight in zip(problem.edges, problem.weights):
+            for (i, j), weight in zip(problem.edges, problem.weights, strict=True):
                 if partition[i] != partition[j]:
                     current_cut += weight
 
             partition[node] = 1 - partition[node]
 
             new_cut = 0
-            for (i, j), weight in zip(problem.edges, problem.weights):
+            for (i, j), weight in zip(problem.edges, problem.weights, strict=True):
                 if partition[i] != partition[j]:
                     new_cut += weight
 
@@ -271,7 +273,7 @@ def solve_maxcut_greedy(problem: 'MaxCutProblem') -> Dict:
                 partition[node] = 1 - partition[node]
 
     final_cut = 0
-    for (i, j), weight in zip(problem.edges, problem.weights):
+    for (i, j), weight in zip(problem.edges, problem.weights, strict=True):
         if partition[i] != partition[j]:
             final_cut += weight
 

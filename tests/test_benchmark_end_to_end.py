@@ -77,3 +77,14 @@ def test_nothing_in_the_report_is_a_placeholder(report):
     flat = str(report)
     for tell in ("0.65", "classical_solution_placeholder", "mocked", "mock_"):
         assert tell not in flat, tell
+
+
+def test_the_same_seed_gives_the_same_quantum_numbers():
+    """The report prints a seed beside each quantum number, so it must fix them."""
+    def quantum_numbers():
+        report = asyncio.run(benchmark.run(n_nodes=4, edge_prob=0.6, seed=42,
+                                           depth=1, shots=128, noise_level=0.02,
+                                           max_iter=3))
+        return report["quantum"]["objective_value"], report["zne"]["zero_noise_estimate"]
+
+    assert quantum_numbers() == quantum_numbers()

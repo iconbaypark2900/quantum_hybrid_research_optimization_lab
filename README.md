@@ -64,17 +64,17 @@ verified to fail when the optimisation level is restored.
 
 ### Prerequisites
 
-**Python 3.10 or 3.11.** Both are verified in CI; they resolve different qiskit and mitiq
-releases and the suite passes on each. 3.12 and later will not work, and this is enforced
+**Python 3.10, 3.11 or 3.12.** All are verified in CI; they resolve different qiskit and
+mitiq releases and the suite passes on each. 3.13 and later will not work, and this is enforced
 at install time rather than documented and hoped for:
 
 ```
 ERROR: Package 'quantum-hybrid-research-optimization-lab' requires a different Python:
-3.13.13 not in '<3.12,>=3.10'
+3.13.13 not in '<3.13,>=3.10'
 ```
 
-The reason is `mitiq`. On 3.12+ every real release fails to build, and pip does not stop —
-it falls back to a placeholder `mitiq 0.0.0` that installs cleanly, imports, reports a
+The reason is `mitiq`. No real release supports 3.13 yet, and pip does not stop — it falls
+back to a placeholder `mitiq 0.0.0` that installs cleanly, imports, reports a
 version, and contains no `mitiq.zne`. Six tests then fail in a way that reads as broken
 code rather than a broken environment. `tests/test_environment.py` says so in one line
 instead.
@@ -94,6 +94,9 @@ python benchmark.py                    # the quantum-vs-classical comparison
 `benchmark.py` is the entry point: it builds a Max-Cut instance, solves it exactly,
 runs QAOA on Aer with and without zero-noise extrapolation, and reports the comparison
 with its provenance — seed, shots, depth, backend, noise model.
+
+The standards the code follows, and what is not enforced yet, are in
+[`docs/STANDARDS.md`](docs/STANDARDS.md).
 
 ## What is not implemented
 

@@ -27,9 +27,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from src.optimization.canonical import (  # noqa: E402
     QUBO,
+    default_portfolio_penalty,
     maxcut_to_qubo,
     portfolio_to_qubo,
-    default_portfolio_penalty,
 )
 from src.optimization.classical import ClassicalMaxCutSolver  # noqa: E402
 from src.optimization.problems import (  # noqa: E402
@@ -47,7 +47,7 @@ def all_bitstrings(n):
 def brute_force_maxcut(problem: MaxCutProblem) -> float:
     """The oracle: obviously correct, and independent of the conversion."""
     return max(
-        sum(w for (i, j), w in zip(problem.edges, problem.weights)
+        sum(w for (i, j), w in zip(problem.edges, problem.weights, strict=True)
             if bits[i] != bits[j])
         for bits in all_bitstrings(problem.n_nodes)
     )
@@ -57,7 +57,7 @@ def brute_force_maxcut(problem: MaxCutProblem) -> float:
 
 @pytest.mark.parametrize("n_nodes", [4, 5, 6, 7, 8])
 def test_qubo_minimum_is_the_maxcut_optimum(n_nodes):
-    """min energy over every assignment == -(max cut), by enumeration."""
+    """Min energy over every assignment == -(max cut), by enumeration."""
     problem = create_sample_maxcut(n_nodes=n_nodes, edge_prob=0.6)
     qubo = maxcut_to_qubo(problem)
 
@@ -89,7 +89,7 @@ def test_every_assignment_agrees_edge_for_edge(n_nodes):
     qubo = maxcut_to_qubo(problem)
 
     for bits in all_bitstrings(qubo.n_variables):
-        direct = sum(w for (i, j), w in zip(problem.edges, problem.weights)
+        direct = sum(w for (i, j), w in zip(problem.edges, problem.weights, strict=True)
                      if bits[i] != bits[j])
         assert qubo.cut_value(bits) == pytest.approx(direct)
 
@@ -148,7 +148,7 @@ def test_quadratic_keys_are_ordered_so_pairs_cannot_double_count():
 
 @pytest.mark.parametrize("n_nodes", [4, 5, 6])
 def test_ising_energy_matches_qubo_energy_under_s_equals_1_minus_2x(n_nodes):
-    """s = 1 - 2x. If the two forms disagree anywhere, they have drifted."""
+    """S = 1 - 2x. If the two forms disagree anywhere, they have drifted."""
     problem = create_sample_maxcut(n_nodes=n_nodes, edge_prob=0.6)
     qubo = maxcut_to_qubo(problem)
     ising = qubo.to_ising()

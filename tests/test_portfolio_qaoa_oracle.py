@@ -130,7 +130,10 @@ def test_qaoa_finds_the_brute_force_selection(budget):
     problem = create_sample_portfolio(n_assets=5, seed=7)
     expected = brute_force_best(problem, budget)
 
-    result = QAOA(shots=1024).solve_portfolio(problem, p=1, budget=budget,
+    # The seed is fixed because QAOA samples: over seeds 0 to 23 and the three
+    # budgets, 2 of 72 solves missed the optimum. Without a seed this test
+    # failed about once in ten runs.
+    result = QAOA(shots=1024, seed=0).solve_portfolio(problem, p=1, budget=budget,
                                               max_iter=25)
     assert tuple(int(v) for v in result["allocation"]) == expected
 
@@ -138,7 +141,7 @@ def test_qaoa_finds_the_brute_force_selection(budget):
 @pytest.mark.parametrize("budget", [1, 2, 3])
 def test_the_selection_respects_the_budget(budget):
     problem = create_sample_portfolio(n_assets=5, seed=7)
-    result = QAOA(shots=1024).solve_portfolio(problem, p=1, budget=budget,
+    result = QAOA(shots=1024, seed=0).solve_portfolio(problem, p=1, budget=budget,
                                               max_iter=25)
     assert len(result["selected_assets"]) == budget
     assert sum(int(v) for v in result["allocation"]) == budget
@@ -148,7 +151,7 @@ def test_reported_energy_matches_the_allocation_it_reports():
     """Circuit and scorer used to optimise different functions."""
     problem = create_sample_portfolio(n_assets=5, seed=7)
     qubo = portfolio_to_qubo(problem, budget=2)
-    result = QAOA(shots=1024).solve_portfolio(problem, p=1, budget=2,
+    result = QAOA(shots=1024, seed=0).solve_portfolio(problem, p=1, budget=2,
                                               max_iter=25)
     recomputed = qubo.energy([int(v) for v in result["allocation"]])
     assert result["objective_energy"] == pytest.approx(recomputed)
@@ -160,6 +163,6 @@ def test_higher_return_asset_is_preferred_when_risk_is_equal():
         returns=np.array([0.01, 0.90, 0.02]),
         covariances=np.eye(3) * 1e-9,
     )
-    result = QAOA(shots=1024).solve_portfolio(problem, p=1, budget=1,
+    result = QAOA(shots=1024, seed=0).solve_portfolio(problem, p=1, budget=1,
                                               risk_aversion=1.0, max_iter=25)
     assert result["selected_assets"] == [1]

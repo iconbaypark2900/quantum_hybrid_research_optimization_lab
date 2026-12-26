@@ -46,7 +46,7 @@ TRIANGLE = [(0, 1), (1, 2), (2, 0)]             # odd cycle: at most 2 cut
 
 
 def cut_of(partition, problem) -> float:
-    return float(sum(w for (i, j), w in zip(problem.edges, problem.weights)
+    return float(sum(w for (i, j), w in zip(problem.edges, problem.weights, strict=True)
                      if partition[i] != partition[j]))
 
 
@@ -61,10 +61,10 @@ def test_circuit_has_exactly_one_classical_register(depth):
 
 
 def test_counts_keys_do_not_span_registers():
-    q = QAOA(shots=64)
+    q = QAOA(shots=64, seed=0)
     problem = MaxCutProblem(edges=FOUR_CYCLE)
     qc = q.create_maxcut_circuit(problem, p=1)
-    bound = qc.assign_parameters({p: 0.7 for p in qc.parameters})
+    bound = qc.assign_parameters(dict.fromkeys(qc.parameters, 0.7))
     counts = q.backend.run(transpile(bound, q.backend), shots=64).result().get_counts()
     for key in counts:
         assert " " not in key.strip(), f"counts key {key!r} spans registers"
@@ -83,7 +83,7 @@ def test_decoder_round_trips_a_prepared_basis_state(bits):
     included deliberately -- a reversed decoder round-trips 0000 and 1111 and
     fails only on the asymmetric ones.
     """
-    q = QAOA(shots=32)
+    q = QAOA(shots=32, seed=0)
     n = len(bits)
     qc = QuantumCircuit(n)
     for i, b in enumerate(bits):
@@ -112,7 +112,7 @@ def test_decoder_refuses_a_key_of_the_wrong_width():
 
 @pytest.mark.parametrize("depth", [1, 2, 3])
 def test_cost_and_mixer_layers_scale_with_depth_and_edges(depth):
-    """p cost layers of |E| ZZ blocks each, and p mixer layers of n rotations.
+    """P cost layers of |E| ZZ blocks each, and p mixer layers of n rotations.
 
     A cost layer that stopped encoding the graph -- dropping edges, or ignoring
     depth -- changes these counts.
@@ -138,8 +138,9 @@ def test_every_edge_appears_in_the_cost_layer():
         MaxCutProblem(edges=[(0, 1), (1, 2), (2, 3)]), p=1)
     assert star.count_ops()["cx"] == path.count_ops()["cx"]
     # Same counts, different structure -- so compare the actual qubit pairs.
-    pairs = lambda qc: sorted(tuple(qc.find_bit(b).index for b in inst.qubits)
-                              for inst in qc.data if inst.operation.name == "cx")
+    def pairs(qc):
+        return sorted(tuple(qc.find_bit(b).index for b in inst.qubits)
+                                  for inst in qc.data if inst.operation.name == "cx")
     assert pairs(star) != pairs(path)
 
 
@@ -149,7 +150,7 @@ def test_gamma_zero_leaves_the_cost_layer_as_identity():
     So the state before measurement is the uniform superposition the Hadamards
     made, mixed only by beta -- the graph has no influence at all.
     """
-    q = QAOA(shots=4096)
+    q = QAOA(shots=4096, seed=0)
     problem = MaxCutProblem(edges=FOUR_CYCLE)
     qc = q.create_maxcut_circuit(problem, p=1)
     binding = {p: (0.0 if p.name.startswith("γ") else 0.0) for p in qc.parameters}
@@ -166,7 +167,7 @@ def test_gamma_zero_leaves_the_cost_layer_as_identity():
 
 def test_qaoa_finds_the_four_cycle_optimum():
     problem = MaxCutProblem(edges=FOUR_CYCLE)
-    result = QAOA(shots=1024).solve_maxcut(problem, p=1, max_iter=20)
+    result = QAOA(shots=1024, seed=0).solve_maxcut(problem, p=1, max_iter=20)
     assert result["cut_value"] == pytest.approx(4.0)
     assert cut_of(result["partition"], problem) == pytest.approx(4.0)
 
@@ -174,7 +175,7 @@ def test_qaoa_finds_the_four_cycle_optimum():
 def test_qaoa_cannot_beat_the_triangle_bound():
     """An odd cycle is not bipartite: 2 of 3, never 3."""
     problem = MaxCutProblem(edges=TRIANGLE)
-    result = QAOA(shots=1024).solve_maxcut(problem, p=1, max_iter=20)
+    result = QAOA(shots=1024, seed=0).solve_maxcut(problem, p=1, max_iter=20)
     assert result["cut_value"] == pytest.approx(2.0)
 
 
@@ -190,7 +191,7 @@ def test_qaoa_never_reports_more_than_the_exact_optimum(n_nodes):
     exact = ClassicalMaxCutSolver().solve(problem)
     assert exact["status"] == "optimal"
 
-    result = QAOA(shots=1024).solve_maxcut(problem, p=1, max_iter=20)
+    result = QAOA(shots=1024, seed=0).solve_maxcut(problem, p=1, max_iter=20)
     assert result["cut_value"] <= exact["cut_value"] + 1e-9
 
 
@@ -203,7 +204,7 @@ def test_reported_cut_matches_the_partition_it_reports(n_nodes):
     this is paired with the known-optimum tests above, which it could not pass.
     """
     problem = create_sample_maxcut(n_nodes=n_nodes, edge_prob=0.6)
-    result = QAOA(shots=1024).solve_maxcut(problem, p=1, max_iter=20)
+    result = QAOA(shots=1024, seed=0).solve_maxcut(problem, p=1, max_iter=20)
 
     partition = result["partition"]
     assert len(partition) == problem.n_nodes
@@ -214,7 +215,7 @@ def test_reported_cut_matches_the_partition_it_reports(n_nodes):
 def test_weighted_graph_is_not_treated_as_unweighted():
     """Uniform weights would pass every unweighted case above."""
     problem = MaxCutProblem(edges=[(0, 1), (1, 2)], weights=[5.0, 1.0])
-    result = QAOA(shots=1024).solve_maxcut(problem, p=1, max_iter=20)
+    result = QAOA(shots=1024, seed=0).solve_maxcut(problem, p=1, max_iter=20)
     assert result["cut_value"] == pytest.approx(6.0)
 
 

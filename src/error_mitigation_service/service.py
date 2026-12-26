@@ -1,12 +1,8 @@
-"""
-Error Mitigation Service Implementation
-"""
+"""Error Mitigation Service Implementation."""
 import asyncio
 import logging
-from typing import Dict, Any, List
-import numpy as np
 from datetime import datetime
-
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -21,8 +17,8 @@ def _not_implemented(what: str, needs: str) -> "NotImplementedError":
 
 
 class ErrorMitigationService:
-    """Service for applying quantum error mitigation techniques"""
-    
+    """Service for applying quantum error mitigation techniques."""
+
     def __init__(self, **kwargs):
         self.mitigation_techniques = {
             "zne": self._apply_zne,
@@ -32,13 +28,13 @@ class ErrorMitigationService:
         }
         self.mitigation_results = {}
         logger.info("Error Mitigation Service initialized")
-    
-    async def apply_mitigation(self, raw_results: Dict[str, Any], 
-                             technique: str = "zne", 
-                             **kwargs) -> Dict[str, Any]:
-        """Apply error mitigation technique to raw quantum results"""
+
+    async def apply_mitigation(self, raw_results: dict[str, Any],
+                             technique: str = "zne",
+                             **kwargs) -> dict[str, Any]:
+        """Apply error mitigation technique to raw quantum results."""
         logger.info(f"Applying {technique} error mitigation")
-        
+
         if technique.lower() not in self.mitigation_techniques:
             return {
                 "status": "failed",
@@ -46,15 +42,15 @@ class ErrorMitigationService:
                 "supported_techniques": list(self.mitigation_techniques.keys()),
                 "message": f"Supported techniques: {', '.join(self.mitigation_techniques.keys())}"
             }
-        
+
         try:
             # Apply the requested mitigation technique
             mitigation_func = self.mitigation_techniques[technique.lower()]
             mitigated_results = await mitigation_func(raw_results, **kwargs)
-            
+
             # Generate mitigation ID
             mitigation_id = f"mit_{hash(str(raw_results) + technique) % 100000:05d}"
-            
+
             # Store the results
             self.mitigation_results[mitigation_id] = {
                 "raw_results": raw_results,
@@ -63,9 +59,9 @@ class ErrorMitigationService:
                 "applied_at": datetime.utcnow().isoformat(),
                 "status": "completed"
             }
-            
+
             logger.info(f"Applied {technique} mitigation successfully")
-            
+
             return {
                 "mitigation_id": mitigation_id,
                 "technique": technique,
@@ -74,7 +70,7 @@ class ErrorMitigationService:
                 "status": "completed",
                 "message": f"{technique.upper()} error mitigation applied successfully"
             }
-        
+
         except NotImplementedError:
             # Must propagate. Catching this would convert a loud refusal back
             # into a soft {"status": "failed"} dict — the exact silent-failure
@@ -90,11 +86,12 @@ class ErrorMitigationService:
                 "technique": technique,
                 "message": f"Error applying {technique} mitigation: {str(e)}"
             }
-    
+
     async def _measure_at_scale_factors(self, circuit, observable=None,
                                         scale_factors=(1, 3, 5),
                                         noise_level: float = 0.02,
-                                        shots: int = 8192) -> Dict[float, float]:
+                                        shots: int = 8192,
+                                        seed: int | None = None) -> dict[float, float]:
         """Run the SAME logical circuit at amplified noise and measure it.
 
         This is the half of ZNE that cannot be done with arithmetic: fold the
@@ -109,6 +106,9 @@ class ErrorMitigationService:
         `observable` maps a measured bitstring to a value; the default is the
         parity (+1 for even weight, -1 for odd), the standard choice for a
         Bell-type correlation.
+
+        `seed` makes the samples repeatable. Each scale factor gets its own, so
+        the three measurements stay independent.
         """
         from mitiq.zne.scaling import fold_global
         from qiskit import QuantumCircuit
@@ -124,7 +124,7 @@ class ErrorMitigationService:
                 return 1.0 if bitstring.replace(" ", "").count("1") % 2 == 0 else -1.0
 
         executor = ExecutionOrchestratorService()
-        out: Dict[float, float] = {}
+        out: dict[float, float] = {}
         for factor in scale_factors:
             if factor % 2 == 0:
                 raise ValueError(
@@ -134,12 +134,13 @@ class ErrorMitigationService:
             folded = fold_global(circuit, scale_factor=float(factor))
             result = await executor.execute_circuit(
                 f"zne_lambda_{factor}", shots=shots, circuit=folded,
-                noise_level=noise_level)
+                noise_level=noise_level,
+                seed=None if seed is None else seed + int(factor))
             probs = result["result"]["probabilities"]
             out[float(factor)] = sum(p * observable(state) for state, p in probs.items())
         return out
 
-    async def _apply_zne(self, raw_results: Dict[str, Any], **kwargs) -> Dict[str, Any]:
+    async def _apply_zne(self, raw_results: dict[str, Any], **kwargs) -> dict[str, Any]:
         """Zero-noise extrapolation from measurements at amplified noise levels.
 
         Requires what ZNE actually needs and what the previous version never
@@ -169,6 +170,7 @@ class ErrorMitigationService:
                 scale_factors=kwargs.get("scale_factors", (1, 3, 5)),
                 noise_level=kwargs.get("noise_level", 0.02),
                 shots=kwargs.get("shots", 8192),
+                seed=kwargs.get("seed"),
             )
 
         measured = raw_results.get("noise_scaled_values")
@@ -182,7 +184,7 @@ class ErrorMitigationService:
                 "qiskit-aer installed into .venv. The extrapolation half is "
                 "implemented and tested in src/error_mitigation_service/zne.py")
 
-        factors = [float(k) for k in measured.keys()]
+        factors = [float(k) for k in measured]
         values = [float(v) for v in measured.values()]
         method = kwargs.get("method", "richardson")
 
@@ -232,7 +234,7 @@ class ErrorMitigationService:
 
         return parity
 
-    async def _apply_pec(self, raw_results: Dict[str, Any], **kwargs) -> Dict[str, Any]:
+    async def _apply_pec(self, raw_results: dict[str, Any], **kwargs) -> dict[str, Any]:
         """Probabilistic error cancellation, via Mitiq.
 
         PEC needs a characterised noise channel: a quasi-probability
@@ -250,8 +252,6 @@ class ErrorMitigationService:
         this is a self-consistent test of the method rather than a claim about
         any real device.
         """
-        import asyncio
-
         from mitiq.pec import execute_with_pec
         from mitiq.pec.representations.depolarizing import (
             represent_operations_in_circuit_with_local_depolarizing_noise,
@@ -294,7 +294,7 @@ class ErrorMitigationService:
         }
         return out
 
-    async def _apply_cdr(self, raw_results: Dict[str, Any], **kwargs) -> Dict[str, Any]:
+    async def _apply_cdr(self, raw_results: dict[str, Any], **kwargs) -> dict[str, Any]:
         """Clifford data regression, via Mitiq.
 
         CDR builds near-Clifford training circuits whose ideal expectation
@@ -305,8 +305,6 @@ class ErrorMitigationService:
         Like PEC, this is Mitiq's implementation rather than a hand-written
         one, for the reason SCAFFOLDING.md gives.
         """
-        import asyncio
-
         from mitiq.cdr import execute_with_cdr
 
         circuit = kwargs.get("circuit")
@@ -343,20 +341,24 @@ class ErrorMitigationService:
         }
         return out
 
-    async def _apply_vnle(self, raw_results: Dict[str, Any], **kwargs) -> Dict[str, Any]:
+    async def _apply_vnle(self, raw_results: dict[str, Any], **kwargs) -> dict[str, Any]:
         """Virtual/noise-less estimation. NOT IMPLEMENTED."""
-        raise _not_implemented("VNLE error mitigation", "implement the estimator properly, or remove the technique from the advertised list rather than shipping a placeholder for it")
+        raise _not_implemented(
+            "VNLE error mitigation",
+            "implement the estimator properly, or remove the technique from the "
+            "advertised list rather than shipping a placeholder for it")
 
-    async def compare_mitigation_techniques(self, raw_results: Dict[str, Any], 
-                                          techniques: List[str] = None) -> Dict[str, Any]:
-        """Compare multiple mitigation techniques on the same results"""
-        logger.info(f"Comparing mitigation techniques: {techniques or list(self.mitigation_techniques.keys())}")
-        
+    async def compare_mitigation_techniques(self, raw_results: dict[str, Any],
+                                          techniques: list[str] = None) -> dict[str, Any]:
+        """Compare multiple mitigation techniques on the same results."""
+        names = techniques or list(self.mitigation_techniques.keys())
+        logger.info(f"Comparing mitigation techniques: {names}")
+
         if techniques is None:
             techniques = list(self.mitigation_techniques.keys())
-        
+
         comparison_results = {}
-        
+
         for technique in techniques:
             if technique in self.mitigation_techniques:
                 result = await self.apply_mitigation(raw_results, technique)
@@ -367,36 +369,38 @@ class ErrorMitigationService:
                     "error": f"Technique {technique} not supported",
                     "message": f"Technique {technique} is not available"
                 }
-        
+
         # Identify best performing technique based on some metric (e.g., objective improvement)
         best_technique = None
         best_improvement = float('-inf')
-        
+
         for tech, result in comparison_results.items():
             if result["status"] == "completed" and "mitigated_results" in result:
                 mitigated = result["mitigated_results"]
                 raw = result["raw_results"]
-                
+
                 if "average_objective_value" in raw and "average_objective_value" in mitigated:
-                    improvement = mitigated["average_objective_value"] - raw["average_objective_value"]
+                    improvement = (
+                        mitigated["average_objective_value"] - raw["average_objective_value"])
                     if improvement > best_improvement:
                         best_improvement = improvement
                         best_technique = tech
-        
+
         comparison_summary = {
             "raw_results": raw_results,
             "mitigation_results": comparison_results,
             "best_technique": best_technique,
             "best_improvement": best_improvement if best_technique else 0,
-            "techniques_compared": len([k for k, v in comparison_results.items() if v["status"] == "completed"]),
+            "techniques_compared": sum(
+                v["status"] == "completed" for v in comparison_results.values()),
             "status": "completed"
         }
-        
+
         logger.info(f"Mitigation comparison completed. Best technique: {best_technique}")
         return comparison_summary
-    
-    async def get_mitigation_result(self, mitigation_id: str) -> Dict[str, Any]:
-        """Get a specific mitigation result"""
+
+    async def get_mitigation_result(self, mitigation_id: str) -> dict[str, Any]:
+        """Get a specific mitigation result."""
         result = self.mitigation_results.get(mitigation_id)
         if result:
             return {

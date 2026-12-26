@@ -30,7 +30,6 @@ import time
 from src.error_mitigation_service.service import ErrorMitigationService
 from src.hybrid_baseline_service.service import HybridBaselineService
 from src.optimization.canonical import maxcut_to_qubo
-from src.optimization.classical import ClassicalMaxCutSolver
 from src.optimization.objective import cut_observable, objective_from_counts
 from src.optimization.problems import create_sample_maxcut
 from src.optimization.qaoa import QAOA
@@ -50,7 +49,7 @@ async def run(n_nodes: int, edge_prob: float, seed: int, depth: int,
     annealed = await baselines.run_baseline(spec, "metaheuristics", seed=seed)
 
     # --- quantum ----------------------------------------------------------
-    qaoa = QAOA(shots=shots)
+    qaoa = QAOA(shots=shots, seed=seed)
     t0 = time.perf_counter()
     qaoa_result = qaoa.solve_maxcut(problem, p=depth, max_iter=max_iter)
     qaoa_seconds = time.perf_counter() - t0
@@ -69,11 +68,12 @@ async def run(n_nodes: int, edge_prob: float, seed: int, depth: int,
     # the cost observable is what points it at the actual Hamiltonian.
     circuit = qaoa.create_maxcut_circuit(problem, p=depth)
     bound = circuit.assign_parameters(
-        {p: v for p, v in zip(circuit.parameters, qaoa_result["optimal_params"])})
+        dict(zip(circuit.parameters, qaoa_result["optimal_params"], strict=True)))
     mitigated = await ErrorMitigationService().apply_mitigation(
         {}, "zne",
         circuit=bound, observable=cut_observable(qubo),
         scale_factors=(1, 3, 5), noise_level=noise_level, shots=shots,
+        seed=seed,
     )
     if mitigated.get("status") == "failed":
         raise RuntimeError(f"mitigation failed: {mitigated}")
@@ -125,12 +125,13 @@ def main() -> int:
 
     c = report["comparison"]
     q = report["quantum"]
-    print(f"\nexact optimum      {report['classical']['exact_milp']['objective_value']:.4f}"
+    exact = report["classical"]["exact_milp"]["objective_value"]
+    print(f"\nexact optimum      {exact:.4f}"
           f"   (MILP, brute-force verified)"
           f"\ngreedy heuristic   {report['classical']['greedy']['objective_value']:.4f}"
           f"\nannealing          {report['classical']['annealing']['objective_value']:.4f}"
           f"\nQAOA expectation   {q['objective_value']:.4f} +/- {q['standard_error']:.4f}"
-          f"   ratio {q['objective_value'] / report['classical']['exact_milp']['objective_value']:.3f}"
+          f"   ratio {q['objective_value'] / exact:.3f}"
           f"   ({q['shots']} shots, seed {q['provenance']['seed']}, p={q['provenance']['depth']})"
           f"\nQAOA best sample   {q['best_sampled_value']:.4f}"
           f"   (max over shots -- improves with shots regardless of circuit quality)"

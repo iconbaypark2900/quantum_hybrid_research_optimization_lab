@@ -11,23 +11,37 @@ on:
   pull_request:
   workflow_dispatch:
 
+# The token every job gets can read the repository and nothing else.
+permissions:
+  contents: read
+
 jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - run: pip install "ruff~=0.17.8"
+      - run: ruff check .
+
   test:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        # 3.10 and 3.11 only, and this is enforced in pyproject.toml. mitiq
-        # cannot be installed on 3.12+: pip falls back to a placeholder 0.0.0
+        # 3.10 to 3.12 only, and this is enforced in pyproject.toml. mitiq
+        # cannot be installed on 3.13+: pip falls back to a placeholder 0.0.0
         # with no mitiq.zne, and the ZNE tests then fail for reasons unrelated
-        # to this code. Both versions are verified: they resolve different
+        # to this code. Every version is verified: they resolve different
         # qiskit and mitiq releases and the suite passes on each.
-        python-version: ["3.10", "3.11"]
+        python-version: ["3.10", "3.11", "3.12"]
 
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
@@ -66,8 +80,8 @@ jobs:
     # This job is the guard against reintroducing that class of construct.
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.10"
       - name: Every tracked file must parse on the oldest supported interpreter

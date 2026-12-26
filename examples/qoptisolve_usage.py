@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""
-Basic usage example for qOptiSolve modules.
+"""Basic usage example for qOptiSolve modules.
 
 Demonstrates portfolio optimization and Max-Cut using classical and QAOA solvers.
 Adapted from qOptiSolve migration_inbox/qOptiSolve/examples/basic_usage.py.
@@ -8,14 +7,12 @@ Adapted from qOptiSolve migration_inbox/qOptiSolve/examples/basic_usage.py.
 # SIMULATION ONLY — QAOA runs on Qiskit Aer simulator, not real quantum hardware.
 """
 
-import numpy as np
-from src.optimization.problems import create_sample_portfolio, create_sample_maxcut
 from src.optimization.classical import (
     ClassicalPortfolioSolver,
-    ClassicalMaxCutSolver,
-    solve_portfolio_greedy,
     solve_maxcut_greedy,
+    solve_portfolio_greedy,
 )
+from src.optimization.problems import create_sample_maxcut, create_sample_portfolio
 
 
 def portfolio_optimization_example():

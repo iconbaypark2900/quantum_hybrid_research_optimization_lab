@@ -28,7 +28,7 @@ So `objective_value` is the expectation. The best sample is reported beside it,
 named for what it is, and never as the headline.
 """
 
-from typing import Callable, Dict, Mapping, Sequence, Tuple
+from collections.abc import Callable, Mapping
 
 from .canonical import QUBO
 
@@ -42,7 +42,7 @@ __all__ = [
 ]
 
 
-def bits_from_counts_key(key: str, num_qubits: int) -> Tuple[int, ...]:
+def bits_from_counts_key(key: str, num_qubits: int) -> tuple[int, ...]:
     """Decode one Qiskit counts key into bits indexed by qubit.
 
     Qiskit writes the key most-significant-qubit first, so it is reversed here.
@@ -81,7 +81,7 @@ def cut_observable(qubo: QUBO) -> Callable[[str], float]:
     return observable
 
 
-def _validated_counts(counts: Mapping[str, int]) -> Dict[str, int]:
+def _validated_counts(counts: Mapping[str, int]) -> dict[str, int]:
     if not counts:
         raise ValueError(
             "no measurement outcomes: an objective value cannot be computed "
@@ -127,7 +127,7 @@ def standard_error_of_cut(counts: Mapping[str, int], qubo: QUBO) -> float:
 
 
 def best_sampled_cut(counts: Mapping[str, int],
-                     qubo: QUBO) -> Tuple[Tuple[int, ...], float]:
+                     qubo: QUBO) -> tuple[tuple[int, ...], float]:
     """Best single outcome observed, and the bits that achieved it.
 
     A maximum over shots. See the module docstring for why this is reported
@@ -144,7 +144,7 @@ def best_sampled_cut(counts: Mapping[str, int],
 
 
 def objective_from_counts(counts: Mapping[str, int], qubo: QUBO,
-                          **provenance) -> Dict[str, object]:
+                          **provenance) -> dict[str, object]:
     """Everything a caller needs to read the number and to check it.
 
     `objective_value` is the expectation, so it is comparable with the

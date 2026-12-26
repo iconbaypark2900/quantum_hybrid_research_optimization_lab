@@ -1,12 +1,7 @@
-"""
-Execution Orchestrator Service Implementation
-"""
-import asyncio
+"""Execution Orchestrator Service Implementation."""
 import logging
-from typing import Dict, Any, Optional
-import numpy as np
 from datetime import datetime
-
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -70,10 +65,12 @@ def run_circuit(circuit=None, shots: int = 1024, **_kw):
     #
     # Level 0 still performs basis translation and layout, which is all
     # that is needed to run.
-    compiled = transpile(work, sim, optimization_level=int(_kw.get("optimization_level", 0)))
+    seed = _kw.get("seed")  # None draws a new one, so repeated runs differ.
+    compiled = transpile(work, sim, optimization_level=int(_kw.get("optimization_level", 0)),
+                         seed_transpiler=seed)
 
     t0 = time.perf_counter()
-    job = sim.run(compiled, shots=shots)
+    job = sim.run(compiled, shots=shots, seed_simulator=seed)
     counts = job.result().get_counts()
     runtime = time.perf_counter() - t0
 
@@ -97,8 +94,8 @@ def run_circuit(circuit=None, shots: int = 1024, **_kw):
 
 
 class ExecutionOrchestratorService:
-    """Service for orchestrating quantum circuit execution on simulators and QPUs"""
-    
+    """Service for orchestrating quantum circuit execution on simulators and QPUs."""
+
     def __init__(self, host: str = "localhost", port: int = 8003, **kwargs):
         self.host = host
         self.port = port
@@ -115,7 +112,7 @@ class ExecutionOrchestratorService:
             },
             "qasm_simulator": {
                 "type": "qiskit",
-                "backend": "qasm_simulator", 
+                "backend": "qasm_simulator",
                 "available": True
             },
             "statevector_simulator": {
@@ -126,11 +123,12 @@ class ExecutionOrchestratorService:
         }
         self.executions = {}
         logger.info(f"Execution Orchestrator Service initialized on {host}:{port}")
-    
-    async def execute_circuit(self, circuit_id: str, backend: str = "simulator", shots: int = 1024, **kwargs) -> Dict[str, Any]:
-        """Execute a quantum circuit on the specified backend"""
+
+    async def execute_circuit(self, circuit_id: str, backend: str = "simulator",
+                              shots: int = 1024, **kwargs) -> dict[str, Any]:
+        """Execute a quantum circuit on the specified backend."""
         logger.info(f"Executing circuit {circuit_id} on {backend} with {shots} shots")
-        
+
         # Validate backend
         if backend not in self.backends:
             available_backends = list(self.backends.keys())
@@ -140,14 +138,15 @@ class ExecutionOrchestratorService:
                 "available_backends": available_backends,
                 "message": f"Available backends: {', '.join(available_backends)}"
             }
-        
+
         try:
-            # For this implementation, we'll simulate execution since we don't have real backend connections
+            # Execution is simulated: there is no connection to a real backend.
             # In a real implementation, this would interface with Qiskit, PennyLane, etc.
-            execution_result = await self._simulate_quantum_execution(circuit_id, backend, shots, **kwargs)
-            
+            execution_result = await self._simulate_quantum_execution(
+                circuit_id, backend, shots, **kwargs)
+
             execution_id = f"exec_{hash(f'{circuit_id}_{backend}_{shots}') % 100000:05d}"
-            
+
             # Store execution result
             self.executions[execution_id] = {
                 "circuit_id": circuit_id,
@@ -157,9 +156,9 @@ class ExecutionOrchestratorService:
                 "executed_at": datetime.utcnow().isoformat(),
                 "status": "completed"
             }
-            
+
             logger.info(f"Execution {execution_id} completed on {backend}")
-            
+
             return {
                 "execution_id": execution_id,
                 "circuit_id": circuit_id,
@@ -170,7 +169,7 @@ class ExecutionOrchestratorService:
                 "status": "completed",
                 "message": f"Circuit {circuit_id} executed successfully on {backend}"
             }
-        
+
         except (NotImplementedError, ValueError, TypeError):
             # Must propagate. Swallowing these turns a loud refusal back into a
             # soft {"status": "failed"} dict — the pattern this file exists to
@@ -186,11 +185,13 @@ class ExecutionOrchestratorService:
             return {
                 "status": "failed",
                 "error": str(e),
-                "execution_id": f"exec_failed_{hash(f'{circuit_id}_{backend}_{shots}') % 10000:04d}",
+                "execution_id": (
+                    f"exec_failed_{hash(f'{circuit_id}_{backend}_{shots}') % 10000:04d}"),
                 "message": f"Execution failed: {str(e)}"
             }
-    
-    async def _simulate_quantum_execution(self, circuit_id: str, backend: str, shots: int, **kwargs) -> Dict[str, Any]:
+
+    async def _simulate_quantum_execution(self, circuit_id: str, backend: str,
+                                          shots: int, **kwargs) -> dict[str, Any]:
         """Execute a circuit on qiskit-aer and return real measurement counts.
 
         Previously this sampled counts from a binomial with no circuit involved,
@@ -210,17 +211,18 @@ class ExecutionOrchestratorService:
         extrapolate.
         """
         return run_circuit(shots=shots, circuit_id=circuit_id, **kwargs)
-    async def execute_batch(self, circuit_ids: list, backend: str = "simulator", shots: int = 1024) -> Dict[str, Any]:
-        """Execute multiple circuits in batch"""
+    async def execute_batch(self, circuit_ids: list, backend: str = "simulator",
+                            shots: int = 1024) -> dict[str, Any]:
+        """Execute multiple circuits in batch."""
         logger.info(f"Batch executing {len(circuit_ids)} circuits on {backend}")
-        
+
         execution_results = []
         for circuit_id in circuit_ids:
             result = await self.execute_circuit(circuit_id, backend, shots)
             execution_results.append(result)
-        
+
         batch_id = f"batch_{len(self.executions):05d}"
-        
+
         batch_result = {
             "batch_id": batch_id,
             "circuits_executed": len(circuit_ids),
@@ -231,23 +233,23 @@ class ExecutionOrchestratorService:
             "status": "completed",
             "message": f"Batch execution of {len(circuit_ids)} circuits completed"
         }
-        
+
         logger.info(f"Batch execution {batch_id} completed with {len(circuit_ids)} circuits")
         return batch_result
-    
-    async def get_backend_info(self, backend_name: str) -> Optional[Dict[str, Any]]:
-        """Get information about a specific backend"""
+
+    async def get_backend_info(self, backend_name: str) -> dict[str, Any] | None:
+        """Get information about a specific backend."""
         if backend_name not in self.backends:
             return None
-        
+
         backend_info = self.backends[backend_name].copy()
         backend_info["backend_name"] = backend_name
         backend_info["status"] = "available" if backend_info["available"] else "unavailable"
-        
+
         return backend_info
-    
-    async def list_backends(self) -> Dict[str, Any]:
-        """List all available backends"""
+
+    async def list_backends(self) -> dict[str, Any]:
+        """List all available backends."""
         available_backends = []
         for name, info in self.backends.items():
             if info["available"]:
@@ -257,20 +259,20 @@ class ExecutionOrchestratorService:
                     "backend": info["backend"],
                     "status": "available"
                 })
-        
+
         return {
             "available_backends": available_backends,
             "total_count": len(available_backends),
             "status": "success",
             "message": f"{len(available_backends)} backends available for circuit execution"
         }
-    
-    async def get_execution_result(self, execution_id: str) -> Optional[Dict[str, Any]]:
-        """Get result of a specific execution"""
+
+    async def get_execution_result(self, execution_id: str) -> dict[str, Any] | None:
+        """Get result of a specific execution."""
         return self.executions.get(execution_id)
-    
-    async def list_executions(self) -> Dict[str, Any]:
-        """List all executions"""
+
+    async def list_executions(self) -> dict[str, Any]:
+        """List all executions."""
         return {
             "executions": [
                 {

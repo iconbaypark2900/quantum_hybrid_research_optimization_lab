@@ -1,14 +1,16 @@
-"""
-Tests for qOptiSolve problem definitions.
+"""Tests for qOptiSolve problem definitions.
 
 Ported from qOptiSolve (migration_inbox/qOptiSolve/tests/test_problems.py).
 """
 
-import pytest
 import numpy as np
+import pytest
+
 from src.optimization.problems import (
-    PortfolioProblem, MaxCutProblem,
-    create_sample_portfolio, create_sample_maxcut
+    MaxCutProblem,
+    PortfolioProblem,
+    create_sample_maxcut,
+    create_sample_portfolio,
 )
 
 
