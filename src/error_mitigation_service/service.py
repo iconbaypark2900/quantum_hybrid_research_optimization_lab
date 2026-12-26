@@ -90,7 +90,8 @@ class ErrorMitigationService:
     async def _measure_at_scale_factors(self, circuit, observable=None,
                                         scale_factors=(1, 3, 5),
                                         noise_level: float = 0.02,
-                                        shots: int = 8192) -> dict[float, float]:
+                                        shots: int = 8192,
+                                        seed: int | None = None) -> dict[float, float]:
         """Run the SAME logical circuit at amplified noise and measure it.
 
         This is the half of ZNE that cannot be done with arithmetic: fold the
@@ -105,6 +106,9 @@ class ErrorMitigationService:
         `observable` maps a measured bitstring to a value; the default is the
         parity (+1 for even weight, -1 for odd), the standard choice for a
         Bell-type correlation.
+
+        `seed` makes the samples repeatable. Each scale factor gets its own, so
+        the three measurements stay independent.
         """
         from mitiq.zne.scaling import fold_global
         from qiskit import QuantumCircuit
@@ -130,7 +134,8 @@ class ErrorMitigationService:
             folded = fold_global(circuit, scale_factor=float(factor))
             result = await executor.execute_circuit(
                 f"zne_lambda_{factor}", shots=shots, circuit=folded,
-                noise_level=noise_level)
+                noise_level=noise_level,
+                seed=None if seed is None else seed + int(factor))
             probs = result["result"]["probabilities"]
             out[float(factor)] = sum(p * observable(state) for state, p in probs.items())
         return out
@@ -165,6 +170,7 @@ class ErrorMitigationService:
                 scale_factors=kwargs.get("scale_factors", (1, 3, 5)),
                 noise_level=kwargs.get("noise_level", 0.02),
                 shots=kwargs.get("shots", 8192),
+                seed=kwargs.get("seed"),
             )
 
         measured = raw_results.get("noise_scaled_values")

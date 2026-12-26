@@ -49,7 +49,7 @@ async def run(n_nodes: int, edge_prob: float, seed: int, depth: int,
     annealed = await baselines.run_baseline(spec, "metaheuristics", seed=seed)
 
     # --- quantum ----------------------------------------------------------
-    qaoa = QAOA(shots=shots)
+    qaoa = QAOA(shots=shots, seed=seed)
     t0 = time.perf_counter()
     qaoa_result = qaoa.solve_maxcut(problem, p=depth, max_iter=max_iter)
     qaoa_seconds = time.perf_counter() - t0
@@ -73,6 +73,7 @@ async def run(n_nodes: int, edge_prob: float, seed: int, depth: int,
         {}, "zne",
         circuit=bound, observable=cut_observable(qubo),
         scale_factors=(1, 3, 5), noise_level=noise_level, shots=shots,
+        seed=seed,
     )
     if mitigated.get("status") == "failed":
         raise RuntimeError(f"mitigation failed: {mitigated}")

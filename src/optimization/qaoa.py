@@ -88,16 +88,29 @@ class QAOA:
     # SIMULATION ONLY — uses Qiskit Aer simulator backend.
     """
 
-    def __init__(self, backend_name: str = 'qasm_simulator', shots: int = 1000):
+    def __init__(self, backend_name: str = 'qasm_simulator', shots: int = 1000,
+                 seed: int | None = None):
         """Initialize QAOA solver.
 
         Args:
             backend_name: Quantum backend to use
             shots: Number of shots for measurement
+            seed: Fixes the starting parameters and the sampled shots, so the
+                same calls on a new solver give the same result. SPSA draws its
+                steps from its own package, which this does not reach.
         """
         self.backend_name = backend_name
         self.shots = shots
+        self._rng = np.random.default_rng(seed)
         self.backend = Aer.get_backend(backend_name)
+
+    def _sample(self, circuit: QuantumCircuit) -> dict[str, int]:
+        """Run a bound circuit and return how often each outcome was measured."""
+        compiled = transpile(circuit, self.backend,
+                             seed_transpiler=int(self._rng.integers(2**31)))
+        return self.backend.run(
+            compiled, shots=self.shots,
+            seed_simulator=int(self._rng.integers(2**31))).result().get_counts()
 
     def create_portfolio_circuit(self, problem: 'PortfolioProblem', p: int = 1,
                                  budget: int = None, risk_aversion: float = 1.0,
@@ -247,8 +260,7 @@ class QAOA:
             bound_qc = qc.assign_parameters(
                 {par: float(val) for par, val in zip(param_list, params, strict=True)},
                 inplace=False)
-            counts = self.backend.run(transpile(bound_qc, self.backend),
-                                      shots=self.shots).result().get_counts()
+            counts = self._sample(bound_qc)
             total = sum(counts.values())
             return sum(e * c for e, c, _ in _energies(counts)) / total
 
@@ -259,14 +271,13 @@ class QAOA:
         else:
             raise ValueError(f"Unknown optimizer: {optimizer}")
 
-        initial_params = np.random.uniform(0, 2 * np.pi, 2 * p)
+        initial_params = self._rng.uniform(0, 2 * np.pi, 2 * p)
         result = opt.minimize(cost_function, initial_params)
 
         final_qc = qc.assign_parameters(
             {par: float(val) for par, val in zip(param_list, result.x, strict=True)},
             inplace=False)
-        final_counts = self.backend.run(transpile(final_qc, self.backend),
-                                        shots=self.shots).result().get_counts()
+        final_counts = self._sample(final_qc)
 
         best_energy, _, best_allocation = min(_energies(final_counts),
                                               key=lambda t: t[0])
@@ -343,12 +354,11 @@ class QAOA:
                 bound = _qc.assign_parameters(
                     {par: float(v) for par, v in zip(_pl, params, strict=True)},
                     inplace=False)
-                counts = self.backend.run(transpile(bound, self.backend),
-                                          shots=self.shots).result().get_counts()
+                counts = self._sample(bound)
                 return expectation(counts)
 
             if best_params is None:
-                seeds = [np.random.uniform(0, 2 * np.pi, 2 * depth)
+                seeds = [self._rng.uniform(0, 2 * np.pi, 2 * depth)
                          for _ in range(max(1, restarts))]
             else:
                 half = len(best_params) // 2
@@ -363,8 +373,7 @@ class QAOA:
         final_qc = qc.assign_parameters(
             {par: float(v) for par, v in zip(param_list, best_params, strict=True)},
             inplace=False)
-        final_counts = self.backend.run(transpile(final_qc, self.backend),
-                                        shots=self.shots).result().get_counts()
+        final_counts = self._sample(final_qc)
 
         best_partition, best_cut = None, float("-inf")
         for bitstring in final_counts:

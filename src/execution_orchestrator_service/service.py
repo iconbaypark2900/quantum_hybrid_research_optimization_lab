@@ -65,10 +65,12 @@ def run_circuit(circuit=None, shots: int = 1024, **_kw):
     #
     # Level 0 still performs basis translation and layout, which is all
     # that is needed to run.
-    compiled = transpile(work, sim, optimization_level=int(_kw.get("optimization_level", 0)))
+    seed = _kw.get("seed")  # None draws a new one, so repeated runs differ.
+    compiled = transpile(work, sim, optimization_level=int(_kw.get("optimization_level", 0)),
+                         seed_transpiler=seed)
 
     t0 = time.perf_counter()
-    job = sim.run(compiled, shots=shots)
+    job = sim.run(compiled, shots=shots, seed_simulator=seed)
     counts = job.result().get_counts()
     runtime = time.perf_counter() - t0
 

@@ -96,7 +96,7 @@ def test_best_sample_flatters_a_circuit_that_encodes_nothing():
     sampling eventually hits it -- while its expectation stays at the uniform
     average and does not move.
     """
-    q = QAOA(shots=4096)
+    q = QAOA(shots=4096, seed=0)
     qc = QuantumCircuit(4)
     qc.h(range(4))
     qc.measure_all()
