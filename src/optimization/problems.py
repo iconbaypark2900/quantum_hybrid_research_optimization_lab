@@ -1,13 +1,12 @@
-"""
-Problem definitions for portfolio optimization and Max-Cut.
+"""Problem definitions for portfolio optimization and Max-Cut.
 
 Imported from qOptiSolve (migration_inbox/qOptiSolve/src/qoptisolve/problems.py).
 """
 
+from dataclasses import dataclass
+
 import numpy as np
 from scipy.stats import wishart
-from typing import Dict, List, Tuple, Union
-from dataclasses import dataclass
 
 
 @dataclass
@@ -31,7 +30,7 @@ class PortfolioProblem:
         """Number of assets in portfolio."""
         return len(self.returns)
 
-    def to_qaoa_format(self) -> Dict:
+    def to_qaoa_format(self) -> dict:
         """Convert to QAOA-compatible format."""
         return {
             'returns': self.returns.tolist(),
@@ -45,8 +44,8 @@ class PortfolioProblem:
 class MaxCutProblem:
     """Maximum Cut problem definition."""
 
-    edges: List[Tuple[int, int]]
-    weights: List[float] = None
+    edges: list[tuple[int, int]]
+    weights: list[float] = None
     num_nodes: int = None
 
     def __post_init__(self):
@@ -88,12 +87,12 @@ class MaxCutProblem:
         """Get adjacency matrix representation."""
         n = self.n_nodes
         adj = np.zeros((n, n))
-        for (i, j), weight in zip(self.edges, self.weights):
+        for (i, j), weight in zip(self.edges, self.weights, strict=True):
             adj[i, j] = weight
             adj[j, i] = weight
         return adj
 
-    def to_qaoa_format(self) -> Dict:
+    def to_qaoa_format(self) -> dict:
         """Convert to QAOA-compatible format."""
         return {
             'edges': self.edges,

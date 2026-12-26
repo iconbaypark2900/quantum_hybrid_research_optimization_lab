@@ -1,5 +1,4 @@
-"""
-Execution Orchestrator Service for Quantum Hybrid Research & Optimization Lab
+"""Execution Orchestrator Service for Quantum Hybrid Research & Optimization Lab.
 
 This service handles:
 - Scheduling and running experiments on simulators and QPUs

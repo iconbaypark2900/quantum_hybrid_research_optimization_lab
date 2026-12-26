@@ -1,5 +1,4 @@
-"""
-Hybrid Baseline Service for Quantum Hybrid Research & Optimization Lab
+"""Hybrid Baseline Service for Quantum Hybrid Research & Optimization Lab.
 
 This service handles:
 - Running classical algorithms (MILP/ILP, heuristics, metaheuristics)

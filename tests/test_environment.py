@@ -15,7 +15,6 @@ import sys
 
 import pytest
 
-
 SUPPORTED = ((3, 10), (3, 12))  # >= 3.10, < 3.12
 
 

@@ -36,6 +36,7 @@ dependencies = [
 
 [project.optional-dependencies]
 test = ["pytest>=7.0"]
+lint = ["ruff~=0.17.8"]
 
 [project.urls]
 Homepage = "https://github.com/iconbaypark2900/quantum_hybrid_research_optimization_lab"
@@ -46,3 +47,34 @@ namespaces = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+# Each family enforces a written standard; docs/STANDARDS.md gives the sources.
+#   E, W   pycodestyle   PEP 8 layout
+#   F      pyflakes      undefined and unused names
+#   I      isort         PEP 8 import order
+#   N      pep8-naming   PEP 8 names
+#   D      pydocstyle    PEP 257 docstrings, sections in the Google layout
+#   UP     pyupgrade     syntax of the oldest supported Python
+#   B      bugbear       likely bugs
+#   C4     comprehensions
+#   SIM    simpler control flow
+#   S      bandit        security checks
+# Selected explicitly: the default rule set changes between ruff releases.
+select = ["E", "W", "F", "I", "N", "D", "UP", "B", "C4", "SIM", "S"]
+# Not enforced yet: D1 (a docstring on every public name) and D205/D415 (a
+# one-line summary ending in a full stop). docs/STANDARDS.md says how many.
+ignore = ["D1", "D205", "D415"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.per-file-ignores]
+# pytest's own idiom is the bare assert.
+"tests/**" = ["S101"]
+# J and C are the names the Ising and covariance formulas use.
+"src/optimization/canonical.py" = ["N806"]

@@ -11,7 +11,21 @@ on:
   pull_request:
   workflow_dispatch:
 
+# The token every job gets can read the repository and nothing else.
+permissions:
+  contents: read
+
 jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - run: pip install "ruff~=0.17.8"
+      - run: ruff check .
+
   test:
     runs-on: ubuntu-latest
     strategy:
@@ -25,9 +39,9 @@ jobs:
         python-version: ["3.10", "3.11"]
 
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
@@ -66,8 +80,8 @@ jobs:
     # This job is the guard against reintroducing that class of construct.
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.10"
       - name: Every tracked file must parse on the oldest supported interpreter

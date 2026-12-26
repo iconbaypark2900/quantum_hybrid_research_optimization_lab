@@ -1,17 +1,19 @@
-"""
-Tests for classical optimization solvers.
+"""Tests for classical optimization solvers.
 
 Ported from qOptiSolve (migration_inbox/qOptiSolve/tests/test_classical.py).
 """
 
-import pytest
+
 import numpy as np
-from unittest.mock import Mock, MagicMock, patch
+import pytest
+
 from src.optimization.classical import (
-    ClassicalPortfolioSolver, ClassicalMaxCutSolver,
-    solve_portfolio_greedy, solve_maxcut_greedy
+    ClassicalMaxCutSolver,
+    ClassicalPortfolioSolver,
+    solve_maxcut_greedy,
+    solve_portfolio_greedy,
 )
-from src.optimization.problems import create_sample_portfolio, create_sample_maxcut
+from src.optimization.problems import create_sample_maxcut, create_sample_portfolio
 
 
 class TestClassicalPortfolioSolver:

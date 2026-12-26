@@ -19,7 +19,6 @@ someone else computed.
 import asyncio
 import itertools
 import sys
-import time
 from pathlib import Path
 
 import pytest
@@ -38,13 +37,14 @@ from src.optimization.problems import MaxCutProblem, create_sample_maxcut  # noq
 def brute_force_maxcut(problem: MaxCutProblem) -> float:
     """Exhaustive enumeration — the oracle. Exponential, hence small n only."""
     return max(
-        sum(w for (i, j), w in zip(problem.edges, problem.weights) if bits[i] != bits[j])
+        sum(w for (i, j), w in zip(problem.edges, problem.weights, strict=True)
+            if bits[i] != bits[j])
         for bits in itertools.product([0, 1], repeat=problem.n_nodes)
     )
 
 
 def cut_value(partition, edges, weights) -> float:
-    return float(sum(w for (i, j), w in zip(edges, weights)
+    return float(sum(w for (i, j), w in zip(edges, weights, strict=True)
                      if partition[i] != partition[j]))
 
 
@@ -62,7 +62,8 @@ def test_exact_solver_matches_brute_force(n_nodes):
 def test_partition_achieves_the_reported_cut(n_nodes):
     """A reported objective the returned partition does not achieve means the
     formulation has drifted from the problem — the failure mode a pure value
-    check would miss."""
+    check would miss.
+    """
     problem = create_sample_maxcut(n_nodes=n_nodes, edge_prob=0.6)
     result = ClassicalMaxCutSolver().solve(problem)
     achieved = cut_value(result["partition"], problem.edges, problem.weights)
@@ -71,7 +72,8 @@ def test_partition_achieves_the_reported_cut(n_nodes):
 
 def test_known_graph_by_hand():
     """A 4-cycle with unit weights. Every edge can be cut by alternating around
-    the cycle, so the optimum is 4 — computable without any solver at all."""
+    the cycle, so the optimum is 4 — computable without any solver at all.
+    """
     problem = MaxCutProblem(edges=[(0, 1), (1, 2), (2, 3), (3, 0)])
     result = ClassicalMaxCutSolver().solve(problem)
     assert result["cut_value"] == pytest.approx(4.0)
@@ -80,7 +82,8 @@ def test_known_graph_by_hand():
 def test_triangle_cannot_cut_every_edge():
     """An odd cycle is not bipartite: one edge must stay inside a part. The
     optimum for a unit triangle is 2, not 3 — a case where a solver that
-    ignored the constraints would report the wrong, higher number."""
+    ignored the constraints would report the wrong, higher number.
+    """
     problem = MaxCutProblem(edges=[(0, 1), (1, 2), (2, 0)])
     result = ClassicalMaxCutSolver().solve(problem)
     assert result["cut_value"] == pytest.approx(2.0)
@@ -89,7 +92,8 @@ def test_triangle_cannot_cut_every_edge():
 def test_negative_weights_are_refused_not_silently_relaxed():
     """The linearisation is exact only while the objective pushes y_ij up. With
     a negative weight the bound stops pinning the XOR and the solver would
-    report a cut its partition does not achieve."""
+    report a cut its partition does not achieve.
+    """
     problem = MaxCutProblem(edges=[(0, 1), (1, 2)], weights=[1.0, -2.0])
     with pytest.raises(ValueError, match="non-negative"):
         ClassicalMaxCutSolver().solve(problem)
@@ -99,7 +103,8 @@ def test_negative_weights_are_refused_not_silently_relaxed():
 
 def test_exact_baseline_is_optimal_and_heuristic_never_beats_it():
     """Ordering invariant, needing no oracle: a heuristic cannot exceed the
-    optimum. If it ever does, one of the two is not solving this problem."""
+    optimum. If it ever does, one of the two is not solving this problem.
+    """
     from src.hybrid_baseline_service.service import HybridBaselineService
 
     problem = create_sample_maxcut(n_nodes=8, edge_prob=0.6)
@@ -118,7 +123,8 @@ def test_exact_baseline_is_optimal_and_heuristic_never_beats_it():
 def test_runtime_is_measured_not_generated():
     """Runtime used to be np.random.uniform(0.5, 30.0). A measured duration is
     non-negative and reproducibly small on a graph this size; a sampled one
-    would land in [0.5, 30] and vary wildly between identical runs."""
+    would land in [0.5, 30] and vary wildly between identical runs.
+    """
     from src.hybrid_baseline_service.service import HybridBaselineService
 
     problem = create_sample_maxcut(n_nodes=6, edge_prob=0.6)
@@ -137,7 +143,8 @@ def test_runtime_is_measured_not_generated():
 
 def test_problem_without_a_graph_is_refused():
     """A dict carrying only `n_variables` does not define an objective.
-    Accepting it is what let the old baselines score against a substitute."""
+    Accepting it is what let the old baselines score against a substitute.
+    """
     from src.hybrid_baseline_service.service import HybridBaselineService
 
     with pytest.raises(ValueError, match="edges"):

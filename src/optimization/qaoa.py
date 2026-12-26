@@ -1,25 +1,26 @@
-"""
-Quantum Approximate Optimization Algorithm (QAOA) implementation.
+"""Quantum Approximate Optimization Algorithm (QAOA) implementation.
 
 Imported from qOptiSolve (migration_inbox/qOptiSolve/src/qoptisolve/qaoa.py).
 
 # SIMULATION ONLY — this module uses Qiskit Aer simulator, not real quantum hardware.
 """
 
+from collections.abc import Callable
+from typing import TYPE_CHECKING
+
 import numpy as np
 from qiskit import QuantumCircuit, transpile
-from qiskit_aer import Aer
 from qiskit.circuit import Parameter
-from typing import Dict, List, Tuple, Callable, Optional, TYPE_CHECKING
+from qiskit_aer import Aer
 
 from .canonical import maxcut_to_qubo, portfolio_to_qubo
 
 # Optimizers location differs across Qiskit versions; provide robust imports with fallbacks
 try:  # Qiskit Algorithms as separate package (newer)
-    from qiskit_algorithms.optimizers import SPSA, COBYLA  # type: ignore
+    from qiskit_algorithms.optimizers import COBYLA, SPSA  # type: ignore
 except Exception:  # Older Qiskit (pre-1.0)
     try:
-        from qiskit.algorithms.optimizers import SPSA, COBYLA  # type: ignore
+        from qiskit.algorithms.optimizers import COBYLA, SPSA  # type: ignore
     except Exception:
         try:
             from scipy.optimize import minimize  # type: ignore
@@ -34,7 +35,7 @@ except Exception:  # Older Qiskit (pre-1.0)
                 if minimize is None:
                     best_x = np.array(x0, dtype=float)
                     best_val = float(fun(best_x))
-                    for i in range(self.maxiter):
+                    for _i in range(self.maxiter):
                         candidate = best_x + np.random.uniform(-0.1, 0.1, size=best_x.shape)
                         val = float(fun(candidate))
                         if val < best_val:
@@ -50,7 +51,7 @@ except Exception:  # Older Qiskit (pre-1.0)
             def minimize(self, fun: Callable[[np.ndarray], float], x0: np.ndarray):
                 best_x = np.array(x0, dtype=float)
                 best_val = float(fun(best_x))
-                for i in range(self.maxiter):
+                for _i in range(self.maxiter):
                     step = np.random.uniform(-0.2, 0.2, size=best_x.shape)
                     candidate = best_x + step
                     val = float(fun(candidate))
@@ -59,7 +60,7 @@ except Exception:  # Older Qiskit (pre-1.0)
                 return type("Result", (), {"x": best_x, "fun": best_val, "nfev": self.maxiter})
 
 if TYPE_CHECKING:
-    from .problems import PortfolioProblem, MaxCutProblem
+    from .problems import MaxCutProblem, PortfolioProblem
 
 
 
@@ -88,8 +89,7 @@ class QAOA:
     """
 
     def __init__(self, backend_name: str = 'qasm_simulator', shots: int = 1000):
-        """
-        Initialize QAOA solver.
+        """Initialize QAOA solver.
 
         Args:
             backend_name: Quantum backend to use
@@ -145,8 +145,7 @@ class QAOA:
         return qc
 
     def create_maxcut_circuit(self, problem: 'MaxCutProblem', p: int = 1) -> QuantumCircuit:
-        """
-        Create QAOA circuit for Max-Cut problem.
+        """Create QAOA circuit for Max-Cut problem.
 
         Args:
             problem: Max-Cut problem instance
@@ -223,7 +222,7 @@ class QAOA:
     def solve_portfolio(self, problem: 'PortfolioProblem', p: int = 1,
                         budget: int = None, risk_aversion: float = 1.0,
                         penalty: float = None, optimizer: str = 'SPSA',
-                        max_iter: int = 100) -> Dict:
+                        max_iter: int = 100) -> dict:
         """Solve binary portfolio selection with QAOA.
 
         Both the circuit and the objective being minimised come from the same
@@ -246,7 +245,7 @@ class QAOA:
 
         def cost_function(params):
             bound_qc = qc.assign_parameters(
-                {par: float(val) for par, val in zip(param_list, params)},
+                {par: float(val) for par, val in zip(param_list, params, strict=True)},
                 inplace=False)
             counts = self.backend.run(transpile(bound_qc, self.backend),
                                       shots=self.shots).result().get_counts()
@@ -264,7 +263,7 @@ class QAOA:
         result = opt.minimize(cost_function, initial_params)
 
         final_qc = qc.assign_parameters(
-            {par: float(val) for par, val in zip(param_list, result.x)},
+            {par: float(val) for par, val in zip(param_list, result.x, strict=True)},
             inplace=False)
         final_counts = self.backend.run(transpile(final_qc, self.backend),
                                         shots=self.shots).result().get_counts()
@@ -285,7 +284,7 @@ class QAOA:
 
     def solve_maxcut(self, problem: 'MaxCutProblem', p: int = 1,
                      optimizer: str = 'COBYLA', max_iter: int = 100,
-                     restarts: int = 1, warm_start: bool = False) -> Dict:
+                     restarts: int = 1, warm_start: bool = False) -> dict:
         """Solve Max-Cut with QAOA.
 
         `warm_start` builds the schedule layer by layer, seeding depth d from
@@ -342,7 +341,7 @@ class QAOA:
 
             def cost_function(params, _qc=qc, _pl=param_list):
                 bound = _qc.assign_parameters(
-                    {par: float(v) for par, v in zip(_pl, params)},
+                    {par: float(v) for par, v in zip(_pl, params, strict=True)},
                     inplace=False)
                 counts = self.backend.run(transpile(bound, self.backend),
                                           shots=self.shots).result().get_counts()
@@ -362,7 +361,7 @@ class QAOA:
             best_params = list(outcome.x)
 
         final_qc = qc.assign_parameters(
-            {par: float(v) for par, v in zip(param_list, best_params)},
+            {par: float(v) for par, v in zip(param_list, best_params, strict=True)},
             inplace=False)
         final_counts = self.backend.run(transpile(final_qc, self.backend),
                                         shots=self.shots).result().get_counts()

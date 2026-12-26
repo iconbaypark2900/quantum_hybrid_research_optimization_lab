@@ -25,8 +25,8 @@ from getting that minus sign wrong. A sign error here would be invisible
 downstream -- it reads as a poor optimisation result, not as a bug.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
-from typing import Dict, Iterable, Sequence, Tuple
 
 import numpy as np
 
@@ -34,7 +34,7 @@ from .problems import MaxCutProblem, PortfolioProblem
 
 __all__ = ["QUBO", "Ising", "maxcut_to_qubo", "portfolio_to_qubo"]
 
-Pair = Tuple[int, int]
+Pair = tuple[int, int]
 
 
 @dataclass(frozen=True)
@@ -44,8 +44,8 @@ class Ising:
     energy(s) = sum_i h_i s_i + sum_{i<j} J_ij s_i s_j + offset
     """
 
-    h: Dict[int, float]
-    J: Dict[Pair, float]
+    h: dict[int, float]
+    J: dict[Pair, float]
     offset: float
     n_variables: int
 
@@ -68,8 +68,8 @@ class QUBO:
     energy(x) = sum_i linear_i x_i + sum_{i<j} quadratic_ij x_i x_j + offset
     """
 
-    linear: Dict[int, float]
-    quadratic: Dict[Pair, float]
+    linear: dict[int, float]
+    quadratic: dict[Pair, float]
     offset: float
     n_variables: int
     sense: str = field(default="minimise")
@@ -113,8 +113,8 @@ class QUBO:
         Kept here, as the single place the mapping is written, so the two forms
         cannot drift apart.
         """
-        h: Dict[int, float] = {i: 0.0 for i in range(self.n_variables)}
-        J: Dict[Pair, float] = {}
+        h: dict[int, float] = dict.fromkeys(range(self.n_variables), 0.0)
+        J: dict[Pair, float] = {}
         offset = self.offset
 
         for i, a in self.linear.items():
@@ -164,10 +164,10 @@ def maxcut_to_qubo(problem: MaxCutProblem) -> QUBO:
     """
     n = _n_nodes_or_refuse(problem)
 
-    linear: Dict[int, float] = {}
-    quadratic: Dict[Pair, float] = {}
+    linear: dict[int, float] = {}
+    quadratic: dict[Pair, float] = {}
 
-    for (i, j), w in zip(problem.edges, problem.weights):
+    for (i, j), w in zip(problem.edges, problem.weights, strict=True):
         if i == j:
             raise ValueError(f"self-loop at node {i} has no cut contribution")
         w = float(w)
@@ -229,8 +229,8 @@ def portfolio_to_qubo(problem: PortfolioProblem,
     C = np.asarray(problem.covariances, dtype=float)
     mu = np.asarray(problem.returns, dtype=float)
 
-    linear: Dict[int, float] = {}
-    quadratic: Dict[Pair, float] = {}
+    linear: dict[int, float] = {}
+    quadratic: dict[Pair, float] = {}
 
     # x_i^2 == x_i for binary x, so the diagonal of the risk term is linear.
     for i in range(n):

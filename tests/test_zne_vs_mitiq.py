@@ -41,33 +41,33 @@ from src.error_mitigation_service.zne import (  # noqa: E402
     richardson_extrapolate,
 )
 
-# (label, scale factors, E(lambda))
+# (label, scale factors, E(lambda) as a function of the scale factor x)
 CASES = [
-    ("linear", [1.0, 2.0], lambda l: 3 - 0.5 * l),
-    ("quadratic", [1.0, 2.0, 3.0], lambda l: 2 + 0.3 * l - 0.05 * l ** 2),
-    ("cubic", [1.0, 2.0, 3.0, 4.0], lambda l: -1.5 + .4 * l - .07 * l ** 2 + .01 * l ** 3),
-    ("exponential decay", [1.0, 2.0, 3.0], lambda l: 2.718281828 ** (-0.15 * l)),
-    ("wide spacing", [1.0, 3.0, 5.0], lambda l: 0.9 - 0.08 * l + 0.004 * l ** 2),
+    ("linear", [1.0, 2.0], lambda x: 3 - 0.5 * x),
+    ("quadratic", [1.0, 2.0, 3.0], lambda x: 2 + 0.3 * x - 0.05 * x ** 2),
+    ("cubic", [1.0, 2.0, 3.0, 4.0], lambda x: -1.5 + .4 * x - .07 * x ** 2 + .01 * x ** 3),
+    ("exponential decay", [1.0, 2.0, 3.0], lambda x: 2.718281828 ** (-0.15 * x)),
+    ("wide spacing", [1.0, 3.0, 5.0], lambda x: 0.9 - 0.08 * x + 0.004 * x ** 2),
 ]
 
 
 def mitiq_reduce(factory_cls, scale_factors, values) -> float:
     factory = factory_cls(scale_factors=scale_factors)
-    for scale, value in zip(scale_factors, values):
+    for scale, value in zip(scale_factors, values, strict=True):
         factory.push({"scale_factor": scale}, value)
     return factory.reduce()
 
 
 @pytest.mark.parametrize("label,scale_factors,fn", CASES, ids=[c[0] for c in CASES])
 def test_richardson_agrees_with_mitiq(label, scale_factors, fn):
-    values = [fn(l) for l in scale_factors]
+    values = [fn(x) for x in scale_factors]
     assert richardson_extrapolate(scale_factors, values) == pytest.approx(
         mitiq_reduce(RichardsonFactory, scale_factors, values), abs=1e-9)
 
 
 @pytest.mark.parametrize("label,scale_factors,fn", CASES, ids=[c[0] for c in CASES])
 def test_linear_agrees_with_mitiq(label, scale_factors, fn):
-    values = [fn(l) for l in scale_factors]
+    values = [fn(x) for x in scale_factors]
     assert linear_extrapolate(scale_factors, values) == pytest.approx(
         mitiq_reduce(LinearFactory, scale_factors, values), abs=1e-9)
 
@@ -93,7 +93,8 @@ def test_folding_multiplies_operation_count_like_mitiq(scale_factor):
 def test_folding_preserves_the_ideal_unitary(scale_factor):
     """The whole premise of unitary folding: G (G^dag G)^n leaves the noiseless
     circuit unchanged while multiplying the noisy operations. If this failed,
-    ZNE would be extrapolating a different circuit than the one asked about."""
+    ZNE would be extrapolating a different circuit than the one asked about.
+    """
     import numpy as np
 
     circuit = _sample_circuit()
@@ -107,10 +108,11 @@ def test_folding_preserves_the_ideal_unitary(scale_factor):
 
 def test_end_to_end_agreement_on_a_decaying_signal():
     """The realistic case: mitigate an exponentially damped expectation value
-    and require both routes to land on the same estimate."""
+    and require both routes to land on the same estimate.
+    """
     scale_factors = [1.0, 2.0, 3.0]
     truth = 1.0
-    values = [truth * 2.718281828 ** (-0.2 * l) for l in scale_factors]
+    values = [truth * 2.718281828 ** (-0.2 * x) for x in scale_factors]
 
     mine = richardson_extrapolate(scale_factors, values)
     theirs = mitiq_reduce(RichardsonFactory, scale_factors, values)

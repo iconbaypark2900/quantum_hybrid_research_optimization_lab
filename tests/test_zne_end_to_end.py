@@ -51,7 +51,8 @@ def bell() -> QuantumCircuit:
 
 def test_noiseless_bell_state_matches_analytic_probabilities():
     """|00> and |11> at 1/2 each, nothing else. A simulator that disagrees is
-    not simulating."""
+    not simulating.
+    """
     result = asyncio.run(ExecutionOrchestratorService().execute_circuit(
         "bell", shots=20000, circuit=bell()))["result"]
     probs = result["probabilities"]
@@ -62,7 +63,8 @@ def test_noiseless_bell_state_matches_analytic_probabilities():
 
 def test_noise_introduces_the_forbidden_outcomes():
     """|01> and |10> have zero amplitude in a Bell state, so their appearance
-    is a direct measure that the noise model is active."""
+    is a direct measure that the noise model is active.
+    """
     result = asyncio.run(ExecutionOrchestratorService().execute_circuit(
         "bell", shots=20000, circuit=bell(), noise_level=0.05))["result"]
     probs = result["probabilities"]
@@ -77,7 +79,8 @@ def test_execution_time_is_measured():
 
 def test_missing_circuit_is_refused_not_downgraded():
     """A circuit_id alone is not enough, and the error must reach the caller
-    rather than becoming a soft {'status': 'failed'} dict."""
+    rather than becoming a soft {'status': 'failed'} dict.
+    """
     with pytest.raises(ValueError, match="circuit"):
         asyncio.run(ExecutionOrchestratorService().execute_circuit("nope", shots=10))
 
@@ -124,7 +127,8 @@ def test_folding_actually_amplifies_noise():
 
 def test_zne_recovers_the_noiseless_expectation_value():
     """Bell parity is +1 analytically. Mitigation must land closer to it than
-    the raw noisy measurement — measured at ~40x on this circuit."""
+    the raw noisy measurement — measured at ~40x on this circuit.
+    """
     out = asyncio.run(ErrorMitigationService().apply_mitigation(
         {}, technique="zne", circuit=bell(),
         scale_factors=(1, 3, 5), noise_level=0.03, shots=32768))

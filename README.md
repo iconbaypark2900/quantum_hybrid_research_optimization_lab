@@ -95,6 +95,9 @@ python benchmark.py                    # the quantum-vs-classical comparison
 runs QAOA on Aer with and without zero-noise extrapolation, and reports the comparison
 with its provenance — seed, shots, depth, backend, noise model.
 
+The standards the code follows, and what is not enforced yet, are in
+[`docs/STANDARDS.md`](docs/STANDARDS.md).
+
 ## What is not implemented
 
 `SCAFFOLDING.md` is the authoritative list — what each component faked, what it would take
