@@ -28,7 +28,9 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install the project and pip-audit
-        run: pip install -r requirements.txt pip-audit
+        # setuptools comes with the runner's Python 3.11, in an old version with
+        # known vulnerabilities. It is not a dependency of this project.
+        run: pip install --upgrade setuptools -r requirements.txt pip-audit
       - name: Audit what was installed
         # Every --ignore-vuln is a recorded decision: the reason, and when to
         # remove it.
